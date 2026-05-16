@@ -1,0 +1,123 @@
+# 院感暴发判断规则 DSL Schema
+# 用于定义暴发判断规则的时间窗、感染源、病原菌、床位接触等条件
+
+rules_schema_version: "1.0"
+
+# 规则定义
+rule_template:
+  rule_id: str           # 唯一标识，如 "R001"
+  name: str              # 规则名称，如 "3天内同病区2例同病原菌"
+  description: str        # 规则描述
+  time_window_days: int  # 时间窗口（天），如 3
+  pathogen_filter:        # 病原菌过滤条件
+    include: list[str]   # 包含的病原菌，如 ["MRSA", "CRE", "VRE"]
+    exclude: list[str]   # 排除的病原菌
+  bed_contact_required: bool  # 是否需要床位接触
+  min_cases: int         # 最小病例数，如 2
+  department_scope:       # 病区范围
+    type: str            # "same" | "adjacent" | "any"
+    specific: list[str]  # 指定病区列表
+  severity: str          # "low" | "medium" | "high" | "critical"
+  transmission_route: str # 传播途径，如 "contact", "airborne", "droplet"
+  check_interval_hours: int  # 检查间隔（小时），默认 24
+  enabled: bool          # 是否启用
+
+# 内置规则示例
+builtin_rules:
+  - rule_id: "R001"
+    name: "同病区聚集性感染"
+    description: "3天内同一病区出现2例及以上相同病原菌感染"
+    time_window_days: 3
+    pathogen_filter:
+      include: ["MRSA", "VRE", "CRE", "CRAB", "CRO"]
+      exclude: []
+    bed_contact_required: true
+    min_cases: 2
+    department_scope:
+      type: "same"
+      specific: []
+    severity: "high"
+    transmission_route: "contact"
+    check_interval_hours: 24
+    enabled: true
+
+  - rule_id: "R002"
+    name: "重症监护病房聚集性感染"
+    description: "7天内在ICU出现3例及以上相同病原菌感染"
+    time_window_days: 7
+    pathogen_filter:
+      include: ["MRSA", "VRE", "CRE", "CRAB", "CRO", "AKP"]
+      exclude: []
+    bed_contact_required: false
+    min_cases: 3
+    department_scope:
+      type: "same"
+      specific: ["ICU", "CCU", "NICU"]
+    severity: "critical"
+    transmission_route: "contact"
+    check_interval_hours: 12
+    enabled: true
+
+  - rule_id: "R003"
+    name: "新生儿病房聚集性感染"
+    description: "7天内在新生儿科出现2例及以上相同病原菌感染"
+    time_window_days: 7
+    pathogen_filter:
+      include: ["MRSA", "VRE", "CONS", "KPC"]
+      exclude: []
+    bed_contact_required: true
+    min_cases: 2
+    department_scope:
+      type: "same"
+      specific: ["NICU", "PICU", "新生儿科"]
+    severity: "critical"
+    transmission_route: "contact"
+    check_interval_hours: 12
+    enabled: true
+
+  - rule_id: "R004"
+    name: "手术部位感染聚集性感染"
+    description: "14天内在同一手术科室出现3例及以上相同病原菌手术部位感染"
+    time_window_days: 14
+    pathogen_filter:
+      include: ["MRSA", "CONS", "ECO", "KPC"]
+      exclude: []
+    bed_contact_required: false
+    min_cases: 3
+    department_scope:
+      type: "same"
+      specific: []
+    severity: "medium"
+    transmission_route: "surgical"
+    check_interval_hours: 24
+    enabled: true
+
+  - rule_id: "R005"
+    name: "多重耐药菌聚集性感染"
+    description: "3天内在任意病区出现2例及以上特定多重耐药菌感染"
+    time_window_days: 3
+    pathogen_filter:
+      include: ["MRSA", "VRE", "CRE", "CRAB"]
+      exclude: []
+    bed_contact_required: false
+    min_cases: 2
+    department_scope:
+      type: "any"
+      specific: []
+    severity: "high"
+    transmission_route: "contact"
+    check_interval_hours: 24
+    enabled: true
+
+# 规则组合条件（用于链式触发）
+rule_combinations:
+  - combo_id: "C001"
+    name: "院感暴发标准组合"
+    description: "同时满足R001和R005时，触发院感暴发预警"
+    requires:
+      - rule_id: "R001"
+        weight: 1.0
+      - rule_id: "R005"
+        weight: 0.8
+    threshold: 1.5
+    severity: "critical"
